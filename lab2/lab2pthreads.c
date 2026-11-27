@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <stdint.h>
 
 #include "lab2helper.h"
 
@@ -28,8 +29,12 @@ int32_t threads;
 // Implement the next 4 functions.
 
 // Sequential implementation of the array "input" with
-// the array "weights", writing the result to "results".
-void scale_sequential() {}
+// the array "weights", writing the result to "result".
+void scale_sequential() {
+  for (int32_t i = 0; i < n; i++) {
+    result[i] = input[i] * weights[i];
+  }
+}
 
 // Parallel sharded implementation of the array "input" with
 // the array "weights", writing the result to "results".
@@ -38,6 +43,17 @@ void *scale_parallel_sharded(void *val) {
    * You should treat val as a pointer
    * to an integer representing the id of the thread.
    */
+  int my_id = *(int *)val;
+  int range = n / threads;
+  int start_i = my_id * range;
+  int end_i = start_i + range - 1;
+  if (my_id == threads - 1) {
+    end_i = n - 1;
+  }
+  for (int32_t i = start_i; i <= end_i; i++) {
+    result[i] = input[i] * weights[i];
+  }
+
   return NULL;
 }
 
@@ -48,6 +64,11 @@ void *scale_parallel_strided(void *val) {
    * You should treat val as a pointer
    * to an integer representing the id of the thread.
    */
+  int my_id = *(int *)val;
+  for (int32_t i = my_id; i < n; i += threads) {
+    result[i] = input[i] * weights[i];
+  }
+
   return NULL;
 }
 
@@ -69,6 +90,30 @@ void start_parallel(int mode) {
    * Don't forget to wait for all the threads to finish before
    * returning from this function (hint: look at pthread_join()).
    */
+
+  int ids[threads];
+  pthread_t workers[threads];
+  for (int32_t i = 0; i < threads; i++) {
+    ids[i] = i;
+    int rc;
+    if (mode == SHARDED) {
+      rc = pthread_create(&workers[i], NULL, scale_parallel_sharded, &ids[i]);
+    } else {
+      rc = pthread_create(&workers[i], NULL, scale_parallel_strided, &ids[i]);
+    }
+    if (rc != 0) {
+      fprintf(stderr, "%d\n", rc);
+      exit(EXIT_FAILURE);
+    }
+  }
+
+  for (int32_t i = 0; i < threads; i++) {
+    int rc = pthread_join(workers[i], NULL);
+    if (rc != 0) {
+      fprintf(stderr, "%d\n", rc);
+      exit(EXIT_FAILURE);
+    }
+  }
 }
 
 int main(int argc, char **argv) {
@@ -93,6 +138,13 @@ int main(int argc, char **argv) {
     // and time it. Do not include the lines
     // below in the measurement.
     float time = 0;
+    
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    scale_sequential();
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    time = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+
     printf("sequential = %10.8f\n", time);
     dump_output_to_file(result, n, "sequential_output.txt");
     reset_array(result, n);
@@ -103,6 +155,13 @@ int main(int argc, char **argv) {
     // below in the measurement.
     // This may seem weird, but observe what happens.
     float time = 0;
+
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    scale_sequential();
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    time = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+
     printf("sequential = %10.8f\n", time);
     dump_output_to_file(result, n, "sequential_output.txt");
     reset_array(result, n);
@@ -112,15 +171,30 @@ int main(int argc, char **argv) {
     // and time it. Do not include the lines
     // below in the measurement.
     float time = 0;
+
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    start_parallel(STRIDED);
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    time = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+
+
     printf("parallel strided = %10.8f\n", time);
     dump_output_to_file(result, n, "strided_output.txt");
     reset_array(result, n);
   }
   {
-    float time = 0;
     // call your start_parallel function here on sharded mode
     // and time it. Do not include the lines
     // below in the measurement.
+    float time = 0;
+
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    start_parallel(SHARDED);
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    time = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1000000000.0;
+
     printf("parallel sharded = %10.8f\n", time);
     dump_output_to_file(result, n, "sharded_output.txt");
     reset_array(result, n);
