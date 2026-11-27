@@ -1,0 +1,22 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 609  of event 'cpu-clock:u'
+# Event count (approx.): 6151515090
+#
+# Overhead  Command  Shared Object  Symbol                          
+# ........  .......  .............  ................................
+#
+    33.33%  a.out    a.out          [.] dump_output_to_file
+    23.97%  a.out    a.out          [.] scale_parallel_strided
+    11.66%  a.out    libc.so.6      [.] __memset_avx2_unaligned_erms
+    11.49%  a.out    a.out          [.] scale_parallel_sharded
+    10.02%  a.out    a.out          [.] gen_input_from_memory
+     9.52%  a.out    a.out          [.] scale_sequential
+
+
+#
+# (Cannot load tips.txt file, please install perf!)
+#
